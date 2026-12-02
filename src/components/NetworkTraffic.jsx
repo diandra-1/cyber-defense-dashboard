@@ -73,7 +73,7 @@ const PERIOD_DATASETS = {
   }
 };
 
-export default function NetworkTraffic({ period = '24h', setPeriod, onSay }) {
+export default function NetworkTraffic({ period = '24h', setPeriod, live = true, onSay }) {
   // Current active period configuration
   const activeDataset = PERIOD_DATASETS[period] || PERIOD_DATASETS['24h'];
 
@@ -105,8 +105,9 @@ export default function NetworkTraffic({ period = '24h', setPeriod, onSay }) {
     setHoverIndex(null);
   }, [period]);
 
-  // Live streaming tick interval (1,200ms) - smoothly updates only the live tail point!
+  // Live streaming tick interval (1,200ms) - pauses when global sensor is paused
   useEffect(() => {
+    if (!live) return;
     const timer = setInterval(() => {
       setInboundTrace(prev => {
         const last = prev[prev.length - 1];
@@ -132,7 +133,7 @@ export default function NetworkTraffic({ period = '24h', setPeriod, onSay }) {
     }, 1200);
 
     return () => clearInterval(timer);
-  }, [surgeCountdown]);
+  }, [live, surgeCountdown]);
 
   // Current live readouts
   const currentInbound = inboundTrace[inboundTrace.length - 1];
@@ -231,11 +232,7 @@ export default function NetworkTraffic({ period = '24h', setPeriod, onSay }) {
       {/* Streamlined Balanced Header */}
       <header className="panel-heading mb-3">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse-subtle" />
-            <span className="text-[10.5px] font-mono uppercase tracking-wider text-slate-400">Gateway Telemetry</span>
-          </div>
-          <h2 className="font-display text-base text-white tracking-tight">Real-time Traffic Flow</h2>
+          <h2 className="font-display text-base text-white tracking-tight">Network Traffic</h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -285,9 +282,9 @@ export default function NetworkTraffic({ period = '24h', setPeriod, onSay }) {
       {/* Stream Mode Switch & DPI Status Row */}
       <div className="flex items-center justify-between mb-3 text-xs">
         <div className="flex items-center gap-3">
-          <div className="streaming">
-            <em />
-            <span className="font-mono text-slate-300 text-xs">Live DPI Stream</span>
+          <div className="flex items-center gap-2 font-mono text-xs text-slate-300">
+            <span className={`w-1.5 h-1.5 rounded-full ${live ? 'bg-sky-400 animate-pulse' : 'bg-slate-500'}`} />
+            <span>{live ? 'DPI Stream Active' : 'Stream Paused'}</span>
           </div>
 
           <div className="hidden sm:flex items-center gap-1 p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.08]">
@@ -365,15 +362,18 @@ export default function NetworkTraffic({ period = '24h', setPeriod, onSay }) {
                 exit={{ opacity: 0, scale: 0.94, y: 4 }}
                 transition={appleSprings.dropdown}
                 className="traffic-scrub-tooltip"
-                style={{ left: `${Math.max(16, Math.min(84, activeHoverData.pctX))}%` }}
+                style={{
+                  left: `${activeHoverData.pctX}%`,
+                  x: `-${activeHoverData.pctX}%`
+                }}
               >
                 <div className="traffic-scrub-tooltip-header">
-                  <span>⏱️ {activeHoverData.time}</span>
+                  <span>{activeHoverData.time}</span>
                   <span className="text-slate-300 font-mono text-[10px]">DPI: VERIFIED</span>
                 </div>
                 <div className="traffic-scrub-row">
                   <span className="text-slate-300 flex items-center gap-1.5 font-mono text-xs">
-                    <i className="w-2 h-2 rounded-full bg-signal-blue inline-block" /> Inbound Ingress
+                    <i className={`w-2 h-2 rounded-full inline-block ${isSurge ? 'bg-red-400' : 'bg-sky-400'}`} /> Inbound Ingress
                   </span>
                   <b className="text-white font-mono">{activeHoverData.inbound} Mbps</b>
                 </div>
@@ -414,13 +414,13 @@ export default function NetworkTraffic({ period = '24h', setPeriod, onSay }) {
             ))}
 
             {/* Inbound Area & Smooth Cubic Spline */}
-            <polygon className="inbound-area" points={`0,180 ${inboundArea.replace(/^M [^C]+ C/, '')}`} />
+            <path className="inbound-area" d={inboundArea} />
             <path className="inbound-path" d={inboundSpline} />
 
             {/* Outbound Egress Overlay Curve (when dual mode is active) */}
             {streamMode === 'dual' && (
               <>
-                <polygon className="outbound-area" points={`0,180 ${outboundArea.replace(/^M [^C]+ C/, '')}`} />
+                <path className="outbound-area" d={outboundArea} />
                 <path className="outbound-path" d={outboundSpline} />
               </>
             )}
@@ -435,14 +435,14 @@ export default function NetworkTraffic({ period = '24h', setPeriod, onSay }) {
       </div>
 
       {/* Synchronized X-Axis Time Labels matching the selected period */}
-      <div className="flex justify-between text-xs text-slate-500 pl-14 pr-2 font-medium font-mono">
+      <div className="flex justify-between gap-2 text-[11px] text-slate-400 pl-14 pr-1 font-medium font-mono">
         {activeDataset.xAxis.map((label, i) => (
           <span 
             key={i} 
-            className={i === activeDataset.xAxis.length - 1 ? (isSurge ? 'text-signal-coral font-bold flex items-center gap-1' : 'text-signal-blue font-bold flex items-center gap-1') : ''}
+            className={`whitespace-nowrap ${i === activeDataset.xAxis.length - 1 ? (isSurge ? 'text-red-400 font-bold flex items-center gap-1' : 'text-sky-400 font-bold flex items-center gap-1') : ''}`}
           >
             {i === activeDataset.xAxis.length - 1 && (
-              <span className={`w-1.5 h-1.5 rounded-full ${isSurge ? 'bg-signal-coral' : 'bg-signal-blue'} animate-pulse`} />
+              <span className={`w-1.5 h-1.5 rounded-full ${isSurge ? 'bg-red-400' : 'bg-sky-400'} animate-pulse`} />
             )}
             {label}
           </span>

@@ -81,6 +81,7 @@ export default function App() {
   const [live, setLive] = useState(true);
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const [recentInspections, setRecentInspections] = useState([]);
   
   // Track topology isolation state centrally
   const [isServerIsolated, setIsServerIsolated] = useState(() => loadTopology().isolated);
@@ -125,6 +126,7 @@ export default function App() {
 
   const signOut = () => {
     clearSession();
+    setRecentInspections([]);
     setSession(null);
   };
 
@@ -312,34 +314,32 @@ export default function App() {
         <div className="canvas">
           {/* Operations Cockpit Header - Clean & Focused */}
           <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-2.5 border-b border-white/[0.06]">
-            <div className="flex items-center gap-3">
-              <span className={`w-2 h-2 rounded-full ${live ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+            <div className="flex items-center gap-2.5">
               <h1 className="text-lg md:text-xl font-bold font-display text-white tracking-tight">
-                {page === 'Overview' ? 'Cyber Defense Cockpit' : page}
+                {page === 'Overview' ? 'Cockpit' : page}
               </h1>
-              <span className="text-xs font-mono text-slate-500 hidden sm:inline">· AS13335 Edge Node</span>
             </div>
 
             <div className="flex items-center gap-2">
               <motion.button 
                 whileTap={appleSprings.tapPress}
-                className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-xs font-mono text-slate-300 transition-colors flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-xs font-mono text-slate-200 transition-colors flex items-center gap-1.5"
                 onClick={() => {
                   audioEngine.tick(0.04);
                   setLive(!live);
                   say(live ? 'Sensor stream paused.' : 'Sensor stream resumed.');
                 }}
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${live ? 'bg-emerald-400' : 'bg-slate-500'}`} />
-                {live ? 'Live Sensor' : 'Paused'}
+                <span className={`w-1.5 h-1.5 rounded-full ${live ? 'bg-sky-400 animate-pulse' : 'bg-slate-500'}`} />
+                {live ? 'Live' : 'Paused'}
               </motion.button>
               <motion.button 
                 whileHover={appleSprings.hoverElevate}
                 whileTap={appleSprings.tapPress}
-                className="px-3 py-1 rounded-md bg-red-600/90 hover:bg-red-600 border border-red-500/50 text-white text-xs font-semibold shadow-md shadow-red-900/30 transition-all flex items-center gap-1"
+                className="px-3 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-slate-200 text-xs font-medium transition-all flex items-center gap-1"
                 onClick={simulateThreat}
               >
-                <Plus size={13} /> Simulate
+                <Plus size={13} /> Simulate event
               </motion.button>
             </div>
           </section>
@@ -355,6 +355,7 @@ export default function App() {
                 onSelectAlert={setSelectedAlert}
                 period={period}
                 setPeriod={setPeriod}
+                live={live}
                 onSay={say}
                 onNavigate={navigate}
                 onSimulate={simulateThreat}
@@ -380,6 +381,7 @@ export default function App() {
                 <NetworkTraffic 
                   period={period}
                   setPeriod={setPeriod}
+                  live={live}
                   onSay={say}
                 />
                 <NetworkTopology 
@@ -399,7 +401,11 @@ export default function App() {
             )}
 
             {page === 'Malware detection' && (
-              <MalwareDetection onSay={say} />
+              <MalwareDetection
+                onSay={say}
+                recentInspections={recentInspections}
+                setRecentInspections={setRecentInspections}
+              />
             )}
 
             {page === 'Reports' && (
@@ -482,39 +488,41 @@ function OverviewPage({
   setFilter, 
   onSelectAlert, 
   period, 
-  setPeriod, 
+  setPeriod,
+  live,
   onSay, 
   onNavigate, 
   onSimulate,
   isServerIsolated,
   setIsServerIsolated 
 }) {
+  const criticalCount = allAlerts.filter(a => a.severity === 'Critical').length;
+
   return (
     <div className="space-y-4">
       {/* Bento Row 1: Metrics Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <StatCard 
-          label="Risk Posture"
-          value="Low"
-          note="38 / 39 checks nominal"
-          icon={<Gauge size={18} />}
-          tone="neutral"
-          onClick={() => onSay('Risk posture calculated at 94/100.')}
-        />
-
-        <StatCard 
-          label="Active Threat Queue"
+          label="Open alerts"
           value={allAlerts.length}
-          note="Requires analyst triage"
+          note={criticalCount > 0 ? `${criticalCount} critical` : 'No critical alerts'}
           icon={<ShieldAlert size={18} />}
           tone="coral"
           urgent={allAlerts.length > 0}
-          trend={{ type: 'up', value: '+2' }}
           onClick={() => onNavigate('Threats')}
         />
 
         <StatCard 
-          label="Blocked Today"
+          label="Defense score"
+          value="94 / 100"
+          note="38 / 39 checks passed"
+          icon={<Gauge size={18} />}
+          tone="neutral"
+          onClick={() => onSay('Defense posture calculated at 94/100.')}
+        />
+
+        <StatCard
+          label="Blocked today"
           value="1,284"
           note="Automated edge ACLs"
           icon={<Zap size={18} />}
@@ -524,9 +532,9 @@ function OverviewPage({
         />
 
         <StatCard 
-          label="Secure Endpoints"
+          label="Secure endpoints"
           value="24 / 25"
-          note={isServerIsolated ? "1 quarantined host" : "1 needs patch"}
+          note={isServerIsolated ? '1 isolated host' : '1 patch pending'}
           icon={<Laptop size={18} />}
           tone="neutral"
           onClick={() => onNavigate('Assets')}
@@ -535,25 +543,31 @@ function OverviewPage({
 
       {/* 12-Column Bento Grid Cockpit Layout */}
       <div className="bento-grid">
-        {/* Bento 1: Live Gateway Dual-Stream Telemetry (7 Col) */}
-        <div className="col-span-12 lg:col-span-7">
+        {/* Bento 1: Network Traffic (7 Col on desktop; placed below alerts on mobile) */}
+        <div className="col-span-12 lg:col-span-7 order-2 lg:order-1">
           <NetworkTraffic 
             period={period}
             setPeriod={setPeriod}
+            live={live}
             onSay={onSay}
           />
         </div>
 
-        {/* Bento 2: 3D Global Edge Mesh Cobe Globe (5 Col) */}
-        <div className="col-span-12 lg:col-span-5">
-          <ThreatRadarMap 
-            onSay={onSay}
-            onNavigate={onNavigate}
+        {/* Bento 2: Priority Alerts (5 Col on desktop; appears first on mobile) */}
+        <div className="col-span-12 lg:col-span-5 order-1 lg:order-2">
+          <AlertPanel
+            alerts={alerts}
+            allAlerts={allAlerts}
+            filter={filter}
+            setFilter={setFilter}
+            onSelectAlert={onSelectAlert}
+            onSimulate={onSimulate}
+            onViewAll={() => onNavigate('Threats')}
           />
         </div>
 
         {/* Bento 3: Network Topology & Host Containment (7 Col) */}
-        <div className="col-span-12 lg:col-span-7">
+        <div className="col-span-12 lg:col-span-7 order-3">
           <NetworkTopology 
             onSay={onSay}
             isolatedState={isServerIsolated}
@@ -561,64 +575,52 @@ function OverviewPage({
           />
         </div>
 
-        {/* Bento 4: Priority Threat Signal Feed (5 Col) */}
-        <div className="col-span-12 lg:col-span-5">
-          <AlertPanel 
-            alerts={alerts}
-            allAlerts={allAlerts}
-            filter={filter}
-            setFilter={setFilter}
-            onSelectAlert={onSelectAlert}
-            onSimulate={onSimulate}
+        {/* Bento 4: 3D Global Edge Mesh Cobe Globe (5 Col) */}
+        <div className="col-span-12 lg:col-span-5 order-4">
+          <ThreatRadarMap
+            onSay={onSay}
+            onNavigate={onNavigate}
           />
         </div>
 
-        {/* Bento 5: System Posture & Remediation Checklist (7 Col) */}
-        <div className="col-span-12 lg:col-span-7">
+        {/* Bento 5: Security Posture (7 Col) */}
+        <div className="col-span-12 lg:col-span-7 order-5">
           <SystemPosture onSay={onSay} />
         </div>
 
-        {/* Bento 6: Brute Force Velocity Quick Terminal (5 Col) */}
-        <div className="col-span-12 lg:col-span-5">
+        {/* Bento 6: Brute Force (5 Col) */}
+        <div className="col-span-12 lg:col-span-5 order-6">
           <article className="panel flex flex-col justify-between h-full bg-[#0D1117] border border-white/[0.08]">
-            <header className="panel-heading">
-              <div>
-                <h2 className="text-white font-display text-base">Brute Force Ingress Velocity</h2>
-                <p className="text-slate-400 text-xs">Credential stuffing mitigation rate</p>
-              </div>
-              <button 
-                className="quiet-link text-sky-400" 
-                onClick={() => {
-                  audioEngine.tick(0.04);
-                  onNavigate('Brute Force');
-                }}
-              >
-                Full log <ArrowRight size={13} />
-              </button>
-            </header>
+            <div>
+              <header className="panel-heading mb-3">
+                <div>
+                  <h2 className="text-white font-display text-base">Brute Force</h2>
+                </div>
+              </header>
 
-            <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] my-2">
-              <div className="flex items-center justify-between text-xs mb-1.5 font-mono">
-                <span className="text-slate-400">Current Ingress Velocity</span>
-                <span className="font-bold text-red-400">3.8 reqs/sec</span>
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] mb-3">
+                <div className="flex items-center justify-between text-xs mb-1.5 font-mono">
+                  <span className="text-slate-400">Ingress velocity</span>
+                  <span className="font-bold text-red-400">3.8 reqs/sec</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
+                  <div className="h-full bg-red-500 rounded-full w-3/4 animate-pulse" />
+                </div>
               </div>
-              <div className="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
-                <div className="h-full bg-red-500 rounded-full w-3/4 animate-pulse" />
-              </div>
-            </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between py-1.5 border-b border-white/[0.06]">
-                <span className="text-slate-400">Top Targeted Service</span>
-                <span className="font-mono font-semibold text-slate-200">SSH Port 22 (74%)</span>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/[0.06]">
-                <span className="text-slate-400">Primary Vector Origin</span>
-                <span className="font-mono font-semibold text-slate-200">China / Russia (58%)</span>
-              </div>
-              <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400">Automated Mitigation</span>
-                <span className="font-mono font-semibold text-emerald-400">100% Blocked</span>
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between py-1.5 border-b border-white/[0.06]">
+                  <span className="text-slate-400">Top targeted service</span>
+                  <span className="font-mono font-semibold text-slate-200">SSH Port 22 (74%)</span>
+                </div>
+                <div className="flex items-center justify-between py-1.5 border-b border-white/[0.06]">
+                  <span className="text-slate-400">Primary origin</span>
+                  <span className="font-mono font-semibold text-slate-200">China / Russia (58%)</span>
+                </div>
+                <div className="flex items-center justify-between py-1.5">
+                  <span className="text-slate-400">Blocked rate</span>
+                  <span className="font-mono font-semibold text-sky-300">100% blocked</span>
+                </div>
               </div>
             </div>
 
@@ -629,7 +631,7 @@ function OverviewPage({
                 onNavigate('Brute Force');
               }}
             >
-              Open Brute Force Monitor <ArrowRight size={13} />
+              Open monitor <ArrowRight size={13} />
             </button>
           </article>
         </div>

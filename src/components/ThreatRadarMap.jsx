@@ -312,24 +312,15 @@ export default function ThreatRadarMap({ onSay, onNavigate }) {
       {/* Streamlined Calm Header */}
       <header className="panel-heading mb-2">
         <div>
-          <h2 className="font-display text-base text-white">Global Edge Mesh</h2>
-          <p className="text-xs text-slate-400 font-mono">8 Global PoPs · {totalMeshReqs}</p>
+          <h2 className="font-display text-base text-white tracking-tight">Global Edge Mesh</h2>
+          <p className="text-xs text-slate-400 font-mono">{totalMeshReqs} total mesh</p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10.5px] font-mono font-medium text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-full flex items-center gap-1.5">
+          <span className="text-[10.5px] font-mono font-medium text-sky-300 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-full flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse-subtle" />
-            Live 60 FPS
+            8 edge locations
           </span>
-          <button 
-            className="quiet-link text-sky-400 hover:text-sky-300 text-xs"
-            onClick={() => {
-              audioEngine.tick(0.04);
-              onNavigate?.('Threats');
-            }}
-          >
-            Queue <ArrowRight size={12} />
-          </button>
         </div>
       </header>
 

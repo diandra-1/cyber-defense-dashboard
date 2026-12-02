@@ -140,7 +140,7 @@ export default function IncidentBoard({
                         <Clock size={11} /> {alert.time}
                       </time>
                       <button
-                        className="p-1 rounded hover:bg-slate-100 text-ink-muted hover:text-ink-primary"
+                        className="p-1 rounded hover:bg-white/[0.08] text-ink-muted hover:text-ink-primary"
                         title="Advance Lane"
                         onClick={(e) => {
                           e.stopPropagation();

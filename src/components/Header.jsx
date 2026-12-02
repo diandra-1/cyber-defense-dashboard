@@ -45,20 +45,15 @@ export default function Header({
           <b className="text-sm font-display tracking-tight text-white">SENTINEL</b>
         </div>
 
-        <span className="text-slate-600 text-xs">/</span>
-        <span className="text-xs font-mono font-medium text-slate-300">{page}</span>
-
-        <div className="hidden lg:flex items-center gap-1.5 ml-2 px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10.5px] font-mono text-slate-400">
-          <span className={`w-1.5 h-1.5 rounded-full ${live ? 'bg-sky-400 animate-pulse-subtle' : 'bg-slate-500'}`} />
-          8 Edge PoPs Active
-        </div>
+        <span className="hidden sm:inline text-slate-600 text-xs">/</span>
+        <span className="hidden sm:inline text-xs font-mono font-medium text-slate-300">{page}</span>
       </div>
 
       {/* Top Actions */}
       <div className="top-actions">
         {/* Search & Command Palette Trigger */}
         <div 
-          className="search cursor-pointer group"
+          className="search topbar-search cursor-pointer group"
           onClick={() => {
             audioEngine.tick(0.04);
             onOpenCommands();
@@ -84,6 +79,17 @@ export default function Header({
             ⌘K
           </kbd>
         </div>
+        <button
+          type="button"
+          className="icon-button topbar-search-toggle"
+          aria-label="Open search"
+          onClick={() => {
+            audioEngine.tick(0.04);
+            onOpenCommands();
+          }}
+        >
+          <Search size={16} />
+        </button>
 
         {/* Audio Mute/Unmute Haptic Button */}
         <button
